@@ -92,7 +92,7 @@ claude --plugin-dir .
 
 Claude Code discovers the bundled skill, hooks, and MCP server. Review and trust executable components when the host asks.
 
-Version `0.73.0` keeps the managed common Codex skill, stable reader verification, assignment continuation and structured completion from `0.72.2`–`0.72.7`, and adds bounded long-session evidence recall without duplicating a host transcript. Claude, Codex, and King use separate deny-by-default source/format adapters; matching tool names never substitute for native provider evidence. A verified `UserPromptSubmit` creates an opaque receipt; only a local owner can consume it with `timeline-enroll --receipt … --confirm-local-timeline` for one immutable private snapshot. Groups stay excluded. After compaction, an agent asks only for one exact UTC time or at least two concrete terms through `session_timeline_search`; `includePriorSessions` can select an already indexed immutable snapshot from the exact same private task after restart. Provider mixing stays off unless the local host sets `AGENTSPINE_TIMELINE_CROSS_PROVIDER=1` and the bounded call also sets `includePriorProviders: true`; every selected snapshot is revalidated with its own provider enrollment and returned with provider provenance. The sidecar is ranked before at most one source is opened, and every returned card carries stable session/message references. A matching real `PreToolUse` provides the one-use binding, so raw MCP, reuse, changed scope, or a changed source returns no history. `session_timeline_capture` can then reverify one exact returned objective result and mechanically place only its measured fields in the existing thread-bound world model. It can also apply a native user message beginning exactly with `Correction: next step:` or `Korrektur: nächster Schritt:` to an existing same-thread continuation; ordinary chat, model text and caller interpretations are ignored. Redacted results and captured knowledge remain context-only and grant no authority. See [bounded session timeline](docs/session-timeline.md).
+Version `0.73.0` adds bounded session evidence without copying transcripts. Separate Claude, Codex, and King adapters share one private scope-bound index. Verified hooks may add a small tail only after every old byte passes its digest check. One-use permits block raw MCP, replay, scope changes, and altered sources; cross-provider recall stays opt-in. Captured measurements and strict native corrections remain context-only and grant no authority. See [bounded session timeline](docs/session-timeline.md).
 
 The current structured world view also supports a bounded normal-task continuation checkpoint. It restores the exact confirmed objective, last verified step, open questions and next step after restart or compaction, with source references and without loading transcript history. In an authenticated portal task, the checkpoint and task-subject corrections additionally stay on the exact opaque portal/thread route; another thread with the same task ID cannot read or supersede them. Proposed, conflicting, foreign and completed work is never presented as resumable. See [provenance-bound world model](docs/world-model.md).
 
@@ -239,9 +239,10 @@ Read the full [preservation contract](docs/preservation-contract.md), including 
 | `agentspine attention-add …` | Record an unanswered question, promise, check-in, or meaningful change |
 | `agentspine attention-touch …` | Record only that an entity interaction occurred |
 | `agentspine attention-config …` | Configure limits, quiet hours, silence threshold, or disable attention |
-| `agentspine attention-delete …` | Permanently remove a cue and its retained attention history |
+| `agentspine attention-delete … --confirm-local-purge` | Permanently remove a cue and its retained attention history after explicit local user confirmation |
 | `agentspine attention-events …` | Inspect durable heartbeat, promise, and blocker events plus optional history |
-| `agentspine attention-event-delete …` | Permanently remove one lifecycle event, its receipts, history, and presentation state |
+| `agentspine attention-event-delete … --confirm-local-purge` | Permanently remove one lifecycle event, its receipts, history, and presentation state after explicit local user confirmation |
+| `agentspine attention-purge … --confirm-local-purge` | Permanently remove all attention state for one entity after explicit local user confirmation |
 | `agentspine learn-propose …` | Store an evidence-backed candidate outside accepted context |
 | `agentspine learn-evidence …` | Append evidence while retaining the previous candidate version |
 | `agentspine learn-review …` | Explicitly accept or reject a candidate |
@@ -263,14 +264,14 @@ Read the full [preservation contract](docs/preservation-contract.md), including 
 | `agentspine learn-status …` | Diagnose contradictions, receipt counts, canary health, and staleness |
 | `agentspine learn-rollback …` | Restore the accepted fact replaced by a learning |
 | `agentspine learn-config …` | Configure auto-promotion thresholds, initial-trial outcome deadlines, and context limits |
-| `agentspine learn-delete …` | Permanently remove one candidate and its learning history |
+| `agentspine learn-delete … --confirm-local-purge` | Permanently remove one candidate and its learning history after explicit local user confirmation; retain only content-free evidence and source digests so renaming or paraphrasing unchanged source bytes cannot silently restore it |
 | `agentspine continuity-config …` | Enable, disable, scope, and budget automatic continuity after local opt-in |
 | `agentspine continuity-status …` | Inspect configuration and minimal signal counts without transcript content |
-| `agentspine continuity-purge …` | Permanently remove one identity's automatic signals and learned context |
+| `agentspine continuity-purge … --confirm-local-purge` | Permanently remove one identity's automatic signals and learned context after explicit local user purge confirmation |
 | `agentspine source-status …` | Inspect host-native user, project, and memory roots without exposing source contents |
 | `agentspine source-bind …` | Bind existing user-wide continuity after an explicit local confirmation |
 | `agentspine source-rollback …` | Disable one source binding while retaining its append-only audit history |
-| `agentspine source-purge …` | Permanently remove one binding while retaining only its non-reversible digest receipt |
+| `agentspine source-purge … --confirm-local-purge` | Permanently remove one binding after dedicated local purge confirmation while retaining only its non-reversible digest receipt |
 | `agentspine delegation-check …` | Check explicit actor/action/target coordination policy; default deny |
 | `agentspine delegation-grant …` | Owner-confirmed local CLI grant for task coordination only |
 | `agentspine delegation-revoke …` | Revoke future coordination and retain policy history |
@@ -282,7 +283,7 @@ Read the full [preservation contract](docs/preservation-contract.md), including 
 | `agentspine job-register …` | Register a waiting job with its initial content-bound checkpoint |
 | `agentspine jobs …` | Inspect durable status, retry, blocker, lease, and checkpoint metadata |
 | `agentspine job-cancel …` | Stop a job through an explicit local owner decision |
-| `agentspine job-delete …` | Permanently purge an unleased job, history, and receipts |
+| `agentspine job-delete … --confirm-local-purge` | Permanently purge an unleased job, history, and receipts after dedicated local purge confirmation |
 | `agentspine channel-bind …` | Create or replace one exact locally confirmed provider-to-agent route |
 | `agentspine channel-revoke …` | Revoke a route and cancel its pending or leased events |
 | `agentspine channel-policy …` | Inspect local channel bindings without exposing secret values |

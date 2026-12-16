@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/src/hook.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/src/hook.js\" --context-event=SessionStart",
             "timeout": 15
           }
         ]
@@ -18,8 +18,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/src/hook.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/src/hook.js\" --context-event=UserPromptSubmit",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/src/claude-observer-hook.js\" --host=claude",
+            "async": true
           }
         ]
       }
@@ -63,13 +68,24 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/src/hook.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/src/hook.js\" --context-event=PreCompact",
             "timeout": 15
           }
         ]
       }
     ],
     "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/src/hook.js\" --context-event=PostCompact",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostModelSwitch": [
       {
         "hooks": [
           {

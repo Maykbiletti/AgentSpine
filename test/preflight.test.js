@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, link, lstat, mkdtemp, mkdir, readFile, realpath, rename, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveHostSourceCatalog } from "../src/lib/source-roots.js";
+import { privateSigningKey } from "../src/lib/private-signing-key.js";
 import {
   PREFLIGHT_SCHEMA, RETRIEVAL_RESULT_SCHEMA, captureMustRememberPrompt, configurePreflightPolicy, confirmMustRemember,
   preflightStatus, proposeMustRemember, purgeMustRemember, recordPreflightFailure, rollbackMustRemember,
@@ -72,6 +73,143 @@ test("required CLAUDE hierarchy and Mnemo result create one fresh exact-turn rec
     verifyPreflightReceipt({ ...setup, receipt: preflight.receipt, prompt: setup.input.prompt, consume: true })
   ]);
   assert.deepEqual(parallelConsume.sort(), [false, true]);
+  await assert.rejects(readFile(join(setup.state, "preflight", "preflight.lock")), { code: "ENOENT" });
+  const after = await Promise.all(setup.resolvedSources.catalog.documents.map((item) => readFile(item.path)));
+  assert.deepEqual(after, before);
+});
+
+test("parallel first turns converge on one signing key", async (t) => {
+  const setup = await fixture(t);
+  const before = await Promise.all(setup.resolvedSources.catalog.documents.map((item) => readFile(item.path)));
+  const prepared = await Promise.all(Array.from({ length: 8 }, (_, index) => runPreflight({
+    ...turn(setup, `turn:key-race:${index}`), prompt: setup.input.prompt
+  })));
+  assert.equal(prepared.length, 8);
+  assert.equal((await readFile(join(setup.state, "policy", "preflight-signing.key"))).byteLength, 32);
+  await assert.rejects(readFile(join(setup.state, "policy", "preflight-signing.key.lock")), { code: "ENOENT" });
+  const after = await Promise.all(setup.resolvedSources.catalog.documents.map((item) => readFile(item.path)));
+  assert.deepEqual(after, before);
+});
+
+test("preflight recovers an interrupted signing key publication", async (t) => {
+  const setup = await fixture(t);
+  const keyDirectory = join(setup.state, "policy");
+  const key = join(keyDirectory, "preflight-signing.key");
+  const pending = `${key}.pending`;
+  const before = await Promise.all(setup.resolvedSources.catalog.documents.map((item) => readFile(item.path)));
+  await mkdir(keyDirectory, { recursive: true });
+  await writeFile(pending, Buffer.alloc(32, 0x62), { mode: 0o600 });
+  await link(pending, key);
+  assert.equal((await lstat(key, { bigint: true })).nlink, 2n);
+
+  const preflight = await runPreflight({ ...setup, prompt: setup.input.prompt });
+
+  assert.equal(preflight.receipt.status, "ready");
+  assert.equal((await readFile(key)).byteLength, 32);
+  assert.equal((await lstat(key, { bigint: true })).nlink, 1n);
+  await assert.rejects(readFile(pending), { code: "ENOENT" });
+  const after = await Promise.all(setup.resolvedSources.catalog.documents.map((item) => readFile(item.path)));
+  assert.deepEqual(after, before);
+});
+
+test("preflight preserves a substituted publication before rollback", async (t) => {
+  const setup = await fixture(t);
+  const key = join(setup.state, "policy", "preflight-signing.key");
+  const pending = `${key}.pending`;
+  const replacement = join(setup.home, "replacement-signing.key");
+  const replacementBytes = Buffer.alloc(32, 0x63);
+  const before = await Promise.all(setup.resolvedSources.catalog.documents.map((item) => readFile(item.path)));
+  await writeFile(replacement, replacementBytes, { mode: 0o600 });
+
+  await assert.rejects(privateSigningKey(key, {
+    linkFile: (_staged, published) => link(replacement, published)
+  }), /preflight signing key is corrupt/);
+
+  assert.deepEqual(await readFile(key), replacementBytes);
+  await assert.rejects(readFile(pending), { code: "ENOENT" });
+  assert.deepEqual(await readFile(replacement), replacementBytes);
+  assert.equal((await lstat(replacement, { bigint: true })).nlink, 2n);
+  await unlink(key);
+  assert.equal((await lstat(replacement, { bigint: true })).nlink, 1n);
+  assert.equal((await privateSigningKey(key)).byteLength, 32);
+  assert.equal((await lstat(key, { bigint: true })).nlink, 1n);
+  const after = await Promise.all(setup.resolvedSources.catalog.documents.map((item) => readFile(item.path)));
+  assert.deepEqual(after, before);
+});
+
+test("preflight preserves a signing key swapped before publication rollback", async (t) => {
+  const setup = await fixture(t);
+  const key = join(setup.state, "policy", "preflight-signing.key");
+  const pending = `${key}.pending`;
+  const replacement = join(setup.home, "replacement-signing.key");
+  const before = await Promise.all(setup.resolvedSources.catalog.documents.map((item) => readFile(item.path)));
+  await writeFile(replacement, Buffer.alloc(32, 0x64), { mode: 0o600 });
+
+  await assert.rejects(privateSigningKey(key, {
+    unlinkPending: async (staged) => {
+      await unlink(staged);
+      await unlink(key);
+      await rename(replacement, key);
+    }
+  }), /preflight signing key is corrupt/);
+
+  assert.deepEqual(await readFile(key), Buffer.alloc(32, 0x64));
+  await assert.rejects(readFile(pending), { code: "ENOENT" });
+  await unlink(key);
+  assert.equal((await privateSigningKey(key)).byteLength, 32);
+  assert.equal((await lstat(key, { bigint: true })).nlink, 1n);
+  const after = await Promise.all(setup.resolvedSources.catalog.documents.map((item) => readFile(item.path)));
+  assert.deepEqual(after, before);
+});
+
+test("preflight rejects linked signing keys without changing private sources", async (t) => {
+  const setup = await fixture(t);
+  const keyDirectory = join(setup.state, "policy");
+  const key = join(keyDirectory, "preflight-signing.key");
+  const external = join(setup.home, "external-signing.key");
+  const externalBytes = Buffer.alloc(32, 0x61);
+  const before = await Promise.all(setup.resolvedSources.catalog.documents.map((item) => readFile(item.path)));
+  await mkdir(keyDirectory, { recursive: true });
+  await writeFile(external, externalBytes, { mode: 0o600 });
+  await link(external, key);
+  assert.equal((await lstat(key, { bigint: true })).nlink > 1n, true);
+  await assert.rejects(runPreflight({ ...setup, prompt: setup.input.prompt }), /preflight signing key is corrupt/);
+  await rm(key);
+  if (process.platform !== "win32") {
+    await symlink(external, key);
+    await assert.rejects(runPreflight({ ...turn(setup, "turn:symlink-key"), prompt: setup.input.prompt }),
+      /preflight signing key is corrupt/);
+  }
+  assert.deepEqual(await readFile(external), externalBytes);
+  const after = await Promise.all(setup.resolvedSources.catalog.documents.map((item) => readFile(item.path)));
+  assert.deepEqual(after, before);
+});
+
+test("preflight never creates its signing key through a linked state directory", {
+  skip: process.platform === "win32"
+}, async (t) => {
+  const setup = await fixture(t);
+  const externalDirectory = join(setup.home, "external-policy");
+  const linkedDirectory = join(setup.state, "policy");
+  const externalKey = join(externalDirectory, "preflight-signing.key");
+  const before = await Promise.all(setup.resolvedSources.catalog.documents.map((item) => readFile(item.path)));
+  await mkdir(externalDirectory);
+  await symlink(externalDirectory, linkedDirectory, "dir");
+  await assert.rejects(runPreflight({ ...setup, prompt: setup.input.prompt }), /signing key directory is unsafe/);
+  await assert.rejects(readFile(externalKey), { code: "ENOENT" });
+  const after = await Promise.all(setup.resolvedSources.catalog.documents.map((item) => readFile(item.path)));
+  assert.deepEqual(after, before);
+});
+
+test("preflight rejects a group-writable signing key state root", {
+  skip: process.platform === "win32"
+}, async (t) => {
+  const setup = await fixture(t);
+  const key = join(setup.state, "policy", "preflight-signing.key");
+  const before = await Promise.all(setup.resolvedSources.catalog.documents.map((item) => readFile(item.path)));
+  await chmod(setup.state, 0o770);
+  await assert.rejects(runPreflight({ ...setup, prompt: setup.input.prompt }), /signing key directory is unsafe/);
+  await assert.rejects(readFile(key), { code: "ENOENT" });
   const after = await Promise.all(setup.resolvedSources.catalog.documents.map((item) => readFile(item.path)));
   assert.deepEqual(after, before);
 });
