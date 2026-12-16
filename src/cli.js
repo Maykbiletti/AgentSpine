@@ -31,9 +31,9 @@ Usage:
   agentspine attention-add [id] --kind promise --summary text [--entity id] [--group id] [--due date]
   agentspine attention-resolve <id> [--status completed|dismissed|open]
   agentspine attention-touch <entity-id> [--kind interaction] [--at date]
-  agentspine attention-delete <signal-id>
-  agentspine attention-event-delete <event-id>
-  agentspine attention-purge <entity-id>
+  agentspine attention-delete <signal-id> --confirm-local-purge
+  agentspine attention-event-delete <event-id> --confirm-local-purge
+  agentspine attention-purge <entity-id> --confirm-local-purge
   agentspine attention-config [root] [--enabled true|false] [--quiet-start 22 --quiet-end 7 --utc-offset 120]
   agentspine learn-propose [id] --kind preference|behavior --claim text --evidence text [--persona id --user id --tenant id --project id --group id --task id]
   agentspine learn-evidence <id> --summary text [--type interaction] [--source path.md]
@@ -62,7 +62,7 @@ Usage:
   agentspine learn-delivery-purge [root] --confirm-local-purge
   agentspine learn-measurement-purge [root] --confirm-local-purge
   agentspine learn-rollback <id> --reason text
-  agentspine learn-delete <id>
+  agentspine learn-delete <id> --confirm-local-purge
   agentspine learn-config [root] [--auto-promote true|false] [--min-confidence 0.85] [--min-outcomes 2 --min-improvement 0.05 --canary-receipts 2 --canary-ttl-days 14]
   agentspine continuity-config [root] [--enabled true|false] [--entity id] [--project id] [--confirm-local-opt-in]
   agentspine continuity-status [root]
@@ -86,7 +86,7 @@ Usage:
   agentspine doctor --host claude [--cwd path] [--offline-memory-orphans]
   agentspine source-bind <state-root> --host all|claude|codex --scope state-user --project path --host-home path --confirm-local-binding
   agentspine source-rollback <binding-id> --confirm-local-binding
-  agentspine source-purge <binding-id> --confirm-local-binding
+  agentspine source-purge <binding-id> --confirm-local-purge
   agentspine timeline-receipt --root path
   agentspine timeline-enroll --root path --receipt asthr_… --confirm-local-timeline
   agentspine timeline-enrollment-recover --root path --confirm-local-timeline-recovery
@@ -97,14 +97,14 @@ Usage:
   agentspine task-create [id] --actor id --title text [--assignee id] [--kind task|open-thread|handoff] [--privacy private|shared|group]
   agentspine task-update <id> --actor id [--status in-progress] [--assignee id|--unassign]
   agentspine tasks [root] [--assignee id] [--project id] [--include-private] [--group id]
-  agentspine task-delete <id> [--confirm-local-policy]
+  agentspine task-delete <id> --confirm-local-purge
   agentspine execution-grant <job-id> --actor id --task task:id --target id --project project:id --host claude|codex --capabilities tool:Write --reason text [--expires date] --confirm-local-execution
   agentspine execution-revoke <grant-id> --reason text --confirm-local-execution
   agentspine execution-policy [root]
   agentspine job-register <job-id> --grant grant:id [--max-retries 3] [--lease-seconds 120] --confirm-local-execution
   agentspine jobs [root] [--actor id] [--project id] [--task id] [--include-terminal]
   agentspine job-cancel <job-id> --reason text --confirm-local-execution
-  agentspine job-delete <job-id> --confirm-local-execution
+  agentspine job-delete <job-id> --confirm-local-purge
   agentspine channel-bind <binding-id> --provider telegram --tenant id --account id --chat id --senders id,id --agent agent:id --project project:id --session key --secret-env VARIABLE [--outbound-secret-env VARIABLE] --confirm-local-channel
   agentspine channel-revoke <binding-id> --reason text --confirm-local-channel
   agentspine channel-policy [root]
@@ -139,7 +139,7 @@ Usage:
   agentspine share-review <id> --decision accept|reject --reason text [--confirmed-by-user]
   agentspine share-context [root] [--scope team:id] [--group group:id] [--kind preference,goal]
   agentspine share-rollback <id> --reason text
-  agentspine share-delete <id> [--confirm-local-share]
+  agentspine share-delete <id> --confirm-local-purge
   agentspine share-config [root] --max-items 12
   agentspine audit [root] [--json]
   agentspine acceptance [--json]
